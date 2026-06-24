@@ -12,8 +12,8 @@ def load_and_clean_data(filepath):
     df = pd.read_csv(filepath)
     df.drop('CustomerID', axis=1, inplace=True) # Drop identifier
     
-    # Convert categorical to dummy variables
-    df = pd.get_dummies(df, columns=['Contract_Type', 'Internet_Service'], drop_first=True)
+    # FIX: Added dtype=int to force 1s and 0s instead of True/False booleans
+    df = pd.get_dummies(df, columns=['Contract_Type', 'Internet_Service'], drop_first=True, dtype=int)
     return df
 
 def perform_eda(df):
@@ -35,10 +35,10 @@ def perform_eda(df):
 
 def calculate_vif(X):
     print("Calculating Variance Inflation Factor (VIF)...")
-    # VIF requires all numeric data, which we ensured with get_dummies
     vif_data = pd.DataFrame()
     vif_data["Feature"] = X.columns
-    vif_data["VIF"] = [variance_inflation_factor(X.values, i) for i in range(len(X.columns))]
+    # Ensure values are cast to float to prevent any statsmodels datatype quirks
+    vif_data["VIF"] = [variance_inflation_factor(X.values.astype(float), i) for i in range(len(X.columns))]
     print(vif_data)
     return vif_data
 
@@ -49,9 +49,6 @@ def train_and_evaluate_model(df):
     
     # Calculate VIF before splitting
     calculate_vif(X)
-    
-    # Note: If VIF was exceptionally high for a feature (e.g., Total_Charges vs Monthly_Charges), 
-    # we would drop it here to improve interpretability. 
     
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42, stratify=y)
     
